@@ -1,102 +1,74 @@
 # Baku Transit Optimizer
 
-Ağıllı şəhər nəqliyyat analitikası — zolaq infrastruktur auditi. Dərin öyrənmə layihəsi.
+[Azərbaycanca](README.az.md)
 
-## Nə edir
+Smart-city traffic analytics: a lane infrastructure audit built as a deep learning project.
 
-Trafik kamerası görüntüsünə baxıb, hər yol seqmenti üçün "burda fiziki olaraq
-yeni bir avtobus zolağı yaradıla bilərmi?" sualına rəqəmlə cavab verir.
-Gözlə yox, ölçərək.
+## What it does
 
-## Necə işləyir
+It analyses traffic camera footage and answers one question for a road segment:
+"Is there physically enough room to add a bus lane here?" The answer comes from
+measurement, not visual guesswork.
 
-- **Data:** UA-DETRAC, real trafik kamerası görüntüləri, YOLO formatında
-- **Model:** YOLOv8s, Colab-da (Tesla T4) hazır modeldən fine-tune — mAP50 = 0.993, mAP50-95 = 0.835
-- Hər maşının real enini (metrlə) 4-nöqtəli homografiya ilə ölçüb, qalan
-  boşluğu standart avtobus zolağı tələbi (3.0m) ilə tutuşdurur
-- Kalibrasiya tam avtomatik — maşınların öz real enindən (~1.8m) miqyas
-  hesablanır, kamera-əsaslı JSON yaddaş var (hər kamera bir dəfə kalibrasiya olunur)
-- Auto-snap (Hough Line) ilə kalibrasiya nöqtələri düzəldilir
-- Qərar ani kadra yox, video-boyu ortalamaya əsaslanır
-- Nəticə müsbətdirsə, tövsiyə olunan zolaq video üzərində göstərilir
+## How it works
 
-## Nəticə
+- **Data:** UA-DETRAC, real traffic camera images in YOLO format
+- **Model:** YOLOv8s, fine-tuned from pretrained weights on Google Colab (Tesla T4): mAP50 = 0.993, mAP50-95 = 0.835
+- Each vehicle's width is measured in metres using a 4-point homography, and the
+  leftover space is compared with the bus lane requirement (3.0 m)
+- The scale is derived automatically from vehicle widths (about 1.8 m). Each camera
+  is calibrated once and saved as JSON
+- Calibration points are refined with auto-snap (Hough Line Transform)
+- The decision is based on an average over the whole video, not a single frame
+- If the result is positive, the proposed lane is drawn on the video
 
-Düzəliş edilmiş son versiyada sınanan seqmentdə (4 zolaq, ölçülən en 11.50 m) avtobus zolağı **tövsiyə olunmur**: hər zolağa 2.13 m qalır, minimum isə 2.5 m-dir.
+## Result
 
-![Köhnə overlay nümunəsi](images/old_overlay_example.jpeg)
+With the corrected final version, a bus lane is **not recommended** for the tested
+segment (4 lanes, measured width 11.50 m): each car lane would be 2.13 m, below the 2.5 m minimum.
 
-*Yuxarıdakı şəkil köhnə, səhv hesablama ilə alınmış nümunədir: yalnız vizuallaşdırmanı göstərir, real tövsiyə deyil.*
+![Old overlay example](images/old_overlay_example.jpeg)
 
-## Fayllar
+*The image above comes from an older, incorrect calculation. It only illustrates the visualisation and is not a real recommendation.*
 
-`Baku_Transit_Optimizer.ipynb` — bütün proses burdadır: Colab-da data və
-model işi, sonra yerli mühitdə tətbiq. Yolda tutduğum səhvlər, atdığım
-fikirlər də var (niyə atdığımla birlikdə).
+## Files
 
-`app.py` — Streamlit dashboard (`streamlit run app.py`).
-`main.py`-ni işə salmaq üçün öz videonuzu `test_video5.mp4` adı ilə əsas qovluğa qoyun.
+- `Baku_Transit_Optimizer.ipynb`: the whole process, including mistakes and dropped ideas (in Azerbaijani)
+- `colab_training.ipynb`: model training with saved outputs
+- `main.py`: final version. Put your own video in the root folder as `test_video5.mp4`
+- `app.py`: Streamlit dashboard (`streamlit run app.py`)
 
-## Necə gəldi bura
+## Development history
 
-| Nə | Fayl | Qısa |
+| Step | File | Summary |
 |---|---|---|
-| 1 | `01_data_download_eda.py` | Endirmə + EDA — sinif ID-ləri qarışmışdı, tapıb düzəltdim |
-| 2 | `02_split_train_valid.py` | Train/valid bölgüsü (15%) |
-| — | *(Colab)* | Fine-tuning, baseline müqayisəsi cəhdi ki alınmadı |
-| 3 | `03_finetuned_detection.py` | İlk sınaq öz dashcam-ımda, domain shift üzə çıxdı |
-| — | *(kod itib)* | Ani-kadr audit — eyni yer bir neçə saniyədə həm boş, həm dolu çıxırdı, tərk etdim |
-| 4 | `04_infrastructure_audit.py` | Video-boyu ortalamaya keçid |
-| 5 | `05.py` | Əl ilə 2-nöqtə kalibrasiya |
-| 6 | `06.py` | Homografiya, perspektiv düzəlişi |
-| 7 | `07.py` | Kalibrasiya yaddaşı (JSON) |
-| 8 | `08.py` | Auto-snap kalibrasiya |
-| 9 | `09.py` | Poliqon filtri, əvvəl/sonra overlay |
-| 10 | `10.py` | Çoxzolaqlı kalibrasiya |
-| — | *(çıxarıldı)* | Sürət izləmə — FPS-i çox aşağı saldı |
-| son | `main.py` | Tam avtomatik miqyaslama |
+| 1 | `01_data_download_eda.py` | Download and EDA; found and fixed swapped class IDs |
+| 2 | `02_split_train_valid.py` | Train/validation split (15%) |
+| - | *(Colab)* | Fine-tuning; the baseline comparison did not work out |
+| 3 | `03_finetuned_detection.py` | First test on dashcam footage revealed domain shift |
+| - | *(code lost)* | Single-frame audit gave contradicting results, so it was dropped |
+| 4 | `04_infrastructure_audit.py` | Switched to whole-video averaging |
+| 5 | `05.py` | Manual 2-point calibration |
+| 6 | `06.py` | Homography to correct perspective |
+| 7 | `07.py` | Saved calibration (JSON) |
+| 8 | `08.py` | Auto-snap calibration |
+| 9 | `09.py` | Polygon filter, before/after overlay |
+| 10 | `10.py` | Multi-lane calibration |
+| - | *(removed)* | Speed tracking lowered FPS too much |
+| final | `main.py` | Fully automatic scaling |
 
-## Qovluq
+## Limitations
 
-```
-baku-transit-optimizer/
-│
-├── best.pt
-├── main.py                       ← buradan başla
-├── Baku_Transit_Optimizer.ipynb
-├── README.md
-│
-├── calibrations/
-├── images/
-│
-└── archive_old_versions/
-    ├── 01_data_download_eda.py
-    ├── 02_split_train_valid.py
-    ├── ...
-    └── 10.py
-```
+- Performance drops at other camera angles, such as dashcams (domain shift)
+- `bus` is under-represented (353 vs 64,058 `car` labels) and is sometimes confused with `van`
+- Homography works only on straight road segments
+- Calibration points close to the horizon increase the error
+- The scale assumes an average car width of 1.8 m
+- Leftover space assumes 3.5 m lanes, so it may be overstated on narrower lanes
+- The train/validation split is random by frame, so similar frames can appear in both and inflate mAP
 
-## Nəticələr
+## Next steps
 
-mAP50 0.993, mAP50-95 0.835. ~3,085 şəkil, ~76,700 annotasiya. car/bus/truck/van.
-
-Sabitlik üçün eyni videoda bir neçə dəfə sınadım — fərq ≤0.02m qaldı
-(bir istisna olmaqla), yəni metod təkrarlana bilir. Detallar notebook-da.
-
-## Nələr işləmir hələ / bilirəm ki var
-
-- Dashcam kimi başqa bucaqlarda model zəifləyir (domain shift)
-- `bus` sinfi az olduğu üçün (353-ə qarşı car 64,058) bəzən `van` ilə qarışır
-- Homografiya yalnız düz yollarda düzgün işləyir
-- Ən ilk audit versiyalarının kodu itib, yalnız skrinşotlar qalıb
-- Kalibrasiya nöqtələrini üfüqə çox yaxın seçsən, xəta böyüyür
-
-- Miqyas orta avtomobil eninin 1.8m olması fərziyyəsinə əsaslanır
-- Boşluq hər zolağı 3.5m qəbul edir; real zolaq dardırsa, boşluq şişirdilmiş ola bilər
-- Train/valid bölgüsü kadr üzrə təsadüfidir; oxşar kadrlar hər iki hissəyə düşə bildiyi üçün mAP yüksək görünə bilər
-
-## Sonra
-
-- Semantik seqmentasiya ilə müqayisə
-- Bir neçə kameranı bir xəritədə birləşdirmək
-- `bus` üçün əlavə data
+- Compare with semantic segmentation
+- Combine several cameras on one map
+- Collect more `bus` data
